@@ -28,6 +28,8 @@ A real iPhone screen recording exposed an empty-state migration bug: stale brows
 
 v0.5.2 repairs that invalid state before app boot and restores the canonical prefilled queue. The primary screen was also simplified: bridge / Codex / CI plumbing now sits behind **Technical state** instead of competing with the current owner task.
 
+The owner-facing target is intentionally boring and clear: one goal, one current task, one required decision, one next step. Existing tools do the heavy lifting underneath.
+
 ## What works in the mobile client
 
 - prefilled Development OS queue;
