@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#05080f">
-<title>AION Development OS v0.5</title>
+<title>AION Development OS v0.5.1</title>
 <link rel="stylesheet" href="style.css">
-<script src="app.js" defer></script>
+<link rel="stylesheet" href="bridge-v051.css">
+<script src="app-v051.js" defer></script>
 </head>
 <body>
 <div class="app">
 <header class="top">
-  <div class="brandline"><div class="brand"><div class="mark">A</div><div><b>AION Development OS</b><small>Owner mobile control plane</small></div></div><span class="version">v0.5</span></div>
-  <div class="notice"><b>Честный режим v0.5:</b> задачи и кнопки работают в браузере; GitHub read-sync реальный для публичного репозитория. GPT/Codex executor ещё не подключён безопасным серверным мостом.</div>
+  <div class="brandline"><div class="brand"><div class="mark">A</div><div><b>AION Development OS</b><small>Owner mobile control plane</small></div></div><span class="version">v0.5.1</span></div>
+  <div class="notice"><b>Bridge-ready:</b> браузер не хранит GitHub/OpenAI ключи. Без авторизованного server bridge кнопка «Запустить» не имитирует Codex — она честно остановится на подключении.</div>
 </header>
 <nav class="tabs">
   <button class="tab on" data-page="nowPage">Сейчас</button><button class="tab" data-page="tasksPage">Задачи</button><button class="tab" data-page="evidencePage">Evidence</button><button class="tab" data-page="historyPage">История</button>
@@ -20,33 +21,53 @@
 <main>
 <section class="page on" id="nowPage">
   <article class="card goal">
-    <div class="row"><div><div class="eyebrow">Текущая цель</div><div class="title">Development OS v0.5</div></div><span class="status s-review">OWNER REVIEW</span></div>
-    <div class="sub">Цель → микрозадачи → исполнитель → проверка → доказательство → следующий шаг.</div>
+    <div class="row"><div><div class="eyebrow">Текущая цель</div><div class="title">Development OS v0.5.1</div></div><span class="status s-review">OWNER REVIEW</span></div>
+    <div class="sub">Цель → план → bounded task → Codex → GitHub → проверка → Evidence → следующий шаг.</div>
     <div class="progress"><i id="goalProgress" style="--w:40%"></i></div><div class="row tiny"><span id="progressText"></span><span id="progressPct"></span></div>
     <div class="metrics"><div class="metric m-green"><b id="countVerified">0</b><small>PASS</small></div><div class="metric m-violet"><b id="countExecuting">0</b><small>В работе</small></div><div class="metric m-amber"><b id="countReview">0</b><small>Проверка</small></div><div class="metric m-red"><b id="countBlocked">0</b><small>HOLD</small></div></div>
   </article>
   <div class="sectionhead"><h2>Сейчас работаем</h2><small>одна активная задача</small></div><article class="card now" id="currentCard"></article>
-  <div class="sectionhead"><h2>Синхронизация</h2><small>что реально подключено</small></div>
+  <div class="sectionhead"><h2>Контур исполнения</h2><small>реальные подключения</small></div>
   <article class="card">
+    <div class="connection"><div><b>Server Bridge</b><small id="bridgeText">Не подключён</small></div><i id="bridgeDot" class="dot" style="--c:#ff6b6b"></i></div>
     <div class="connection"><div><b>GitHub</b><small>Read-sync публичного owner-command repo</small></div><i id="ghDot" class="dot" style="--c:#f2b84b"></i></div>
-    <div class="connection"><div><b>GPT Planner</b><small>Task Contract готов; runtime bridge не подключён</small></div><i class="dot" style="--c:#8f68ff"></i></div>
-    <div class="connection"><div><b>Codex Executor</b><small>Ручной handoff через Task Contract</small></div><i class="dot" style="--c:#ff6b6b"></i></div>
-    <div class="connection"><div><b>Actions / CI</b><small>Evidence bridge к private product repo ещё не подключён</small></div><i class="dot" style="--c:#ff6b6b"></i></div>
+    <div class="connection"><div><b>GPT Planner</b><small id="plannerText">Требует bridge</small></div><i id="plannerDot" class="dot" style="--c:#ff6b6b"></i></div>
+    <div class="connection"><div><b>Codex Executor</b><small id="codexText">Требует bridge + Owner activation</small></div><i id="codexDot" class="dot" style="--c:#ff6b6b"></i></div>
+    <div class="connection"><div><b>Actions / CI</b><small id="ciText">Evidence появится после реального dispatch</small></div><i id="ciDot" class="dot" style="--c:#f2b84b"></i></div>
     <div id="syncMeta" class="syncmeta">GitHub ещё не синхронизирован в этой сессии.</div>
-    <div class="actions"><button class="btn" id="syncBtn">↻ Синхронизировать GitHub</button><button class="btn ghost" id="showWhySync">Почему так?</button></div>
-    <div class="explain" id="syncExplain">Private GitHub и AI credentials нельзя безопасно хранить в статическом браузерном приложении. Реальный executor требует server-side bridge с ограниченными разрешениями, approval policy и audit log.</div>
+    <div class="actions tri"><button class="btn primary" id="connectBridgeBtn">🔐 Bridge</button><button class="btn" id="syncBtn">↻ GitHub</button><button class="btn" id="executorSyncBtn">↻ Executor</button></div>
+    <button class="btn ghost full" id="showWhySync">Как это работает?</button>
+    <div class="explain" id="syncExplain">Телефон хранит только короткую session-сессию bridge. Долгоживущие GitHub/OpenAI credentials находятся server-side. GPT только планирует. Codex получает одну bounded-задачу. GitHub хранит commit/PR/run/Evidence. HIGH-risk задачи не автозапускаются.</div>
   </article>
-  <div class="sectionhead"><h2>Следующий продуктовый поток</h2><small>не запущен</small></div>
+  <div class="sectionhead"><h2>Следующий продуктовый поток</h2><small>коммерческая гипотеза</small></div>
   <article class="card"><div class="row"><div><div class="taskid">PRODUCT NEXT</div><div class="taskname">Fast AI Repair Intake P0</div></div><span class="status s-ready">READY</span></div><div class="sub">Сказал заказ → система поняла → карточка проверки → настоящий ticket в CRM.</div><div class="actions"><button class="btn" id="showVoiceTasks">Посмотреть задачи</button><button class="btn ghost" id="copyVoiceContract">Скопировать P0 контракт</button></div></article>
 </section>
-<section class="page" id="tasksPage"><div class="sectionhead"><h2>Development OS v0.5</h2><small id="taskCountLabel"></small></div><div class="tasklist" id="taskList"></div><div class="sectionhead"><h2>Fast Voice Intake P0</h2><small>следующий поток</small></div><div class="tasklist" id="voiceTaskList"></div></section>
+<section class="page" id="tasksPage"><div class="sectionhead"><h2>Development OS v0.5.1</h2><small id="taskCountLabel"></small></div><div class="tasklist" id="taskList"></div><div class="sectionhead"><h2>Fast Voice Intake P0</h2><small>следующий поток</small></div><div class="tasklist" id="voiceTaskList"></div></section>
 <section class="page" id="evidencePage"><div class="sectionhead"><h2>Evidence</h2><small>что можно проверить</small></div><div class="evidence" id="evidenceList"></div></section>
-<section class="page" id="historyPage"><div class="sectionhead"><h2>История</h2><small>локальный журнал v0.5</small></div><div class="card history" id="historyList"></div></section>
+<section class="page" id="historyPage"><div class="sectionhead"><h2>История</h2><small>owner-readable audit</small></div><div class="card history" id="historyList"></div></section>
 </main>
 </div>
 <div class="bottom"><div class="quick"><button class="btn primary" id="newGoalBtn">＋ Новая цель</button><button class="btn" id="importBtn">⇩ Импорт ТЗ</button><button class="btn" id="exportBtn">⇧ Экспорт</button></div></div>
 <input type="file" id="fileInput" class="file" accept=".json,.txt,.md,text/plain,application/json">
 <div class="toast" id="toast"></div>
-<div class="modalwrap" id="goalModal"><div class="modal"><div class="eyebrow">Новая цель</div><h3>Напиши или продиктуй результат</h3><p>Новая цель сохранится как DRAFT. v0.5 не выдаёт имитацию AI-декомпозиции за реальную.</p><textarea id="goalInput" class="field" placeholder="Например: Сделать голосовую приёмку заказа в CRM за 30 секунд"></textarea><div class="modalactions"><button class="btn" id="voiceBtn">🎙 Продиктовать</button><button class="btn primary" id="saveGoalBtn">Создать DRAFT</button></div><button class="btn ghost full" data-close="goalModal">Отмена</button></div></div>
+<div class="modalwrap" id="goalModal"><div class="modal">
+  <div class="eyebrow">Новая цель</div><h3>Напиши или продиктуй результат</h3>
+  <p>Можно сохранить как DRAFT или передать GPT Planner через авторизованный bridge. План никогда не запускается автоматически.</p>
+  <textarea id="goalInput" class="field" placeholder="Например: Сделать голосовую приёмку заказа в CRM за 30 секунд"></textarea>
+  <div class="modalactions"><button class="btn" id="voiceBtn">🎙 Продиктовать</button><button class="btn" id="saveGoalBtn">Сохранить DRAFT</button></div>
+  <button class="btn primary full mt" id="planGoalBtn">✦ Разобрать GPT Planner</button>
+  <button class="btn ghost full" data-close="goalModal">Отмена</button>
+</div></div>
+<div class="modalwrap" id="bridgeModal"><div class="modal">
+  <div class="eyebrow">Secure Executor Bridge</div><h3>Подключить рабочий контур</h3>
+  <p>URL можно сохранить на телефоне. Passcode не сохраняется. Полученный session token живёт только в текущей вкладке и имеет короткий TTL.</p>
+  <label class="fieldlabel">Bridge URL</label><input id="bridgeUrlInput" class="field small" inputmode="url" placeholder="https://bridge.example.com">
+  <label class="fieldlabel">Owner passcode</label><input id="bridgePassInput" class="field small" type="password" autocomplete="current-password" placeholder="••••••••">
+  <div id="bridgeHealthBox" class="bridgebox">Сначала проверим /v1/health, затем создадим короткую owner-сессию.</div>
+  <div class="modalactions"><button class="btn" id="bridgeHealthBtn">Проверить</button><button class="btn primary" id="bridgeConnectDoBtn">Подключить</button></div>
+  <button class="btn danger full" id="bridgeDisconnectBtn">Отключить сессию</button>
+  <button class="btn ghost full" data-close="bridgeModal">Закрыть</button>
+</div></div>
+<div class="modalwrap" id="planModal"><div class="modal planmodal" id="planModalBody"></div></div>
 <div class="modalwrap" id="taskModal"><div class="modal" id="taskModalBody"></div></div>
 </body></html>
