@@ -1,8 +1,32 @@
-# AION Development OS Mobile v0.5.1
+# AION Development OS Mobile v0.5.2
 
 Status: **interactive owner prototype + secure bridge reference implementation / NOT live executor**.
 
 This folder is isolated from the existing `development-os-mobile/` prototype and does not replace it.
+
+## 95 / 5 build rule
+
+Development OS follows the owner-approved reuse-first rule:
+
+- **95%** — use proven existing capabilities and products where they already solve the problem: GitHub, Codex, GPT, GitHub Actions and standard platform primitives;
+- **5%** — AION-specific adaptation, orchestration, owner UX, contracts, safety gates and Evidence glue.
+
+Do not rebuild source control, coding agents, CI, task storage or generic orchestration when an existing proven capability is sufficient. Prefer composition over invention. Remove friction and hide technical plumbing from the owner-facing flow.
+
+Owner-facing default view must answer only:
+
+1. what are we building;
+2. what is happening now;
+3. what needs an owner decision;
+4. what happens next.
+
+Technical details remain available on demand, not on the primary path.
+
+## v0.5.2 correction from iPhone evidence
+
+A real iPhone screen recording exposed an empty-state migration bug: stale browser state with `tasks: []` could override the prefilled queue and show `0 / 0` with an empty current-task card.
+
+v0.5.2 repairs that invalid state before app boot and restores the canonical prefilled queue. The primary screen was also simplified: bridge / Codex / CI plumbing now sits behind **Technical state** instead of competing with the current owner task.
 
 ## What works in the mobile client
 
@@ -51,8 +75,8 @@ Therefore `DEVOS-008 Secure executor bridge GPT/Codex` remains an **Owner Gate f
 
 ## Next mandatory proof
 
-1. review v0.5.1 on iPhone;
-2. review bridge code and security boundary;
+1. review v0.5.2 on iPhone;
+2. verify that the prefilled queue is restored and the main screen is understandable without technical knowledge;
 3. separately approve a disposable LOW-risk live proof;
 4. deploy bridge behind HTTPS with scoped secrets;
 5. install the executor workflow only in the explicitly approved test repository;
