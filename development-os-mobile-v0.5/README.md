@@ -73,6 +73,17 @@ Local verification currently passes **5/5 bridge tests** plus Node syntax checks
 
 Therefore `DEVOS-008 Secure executor bridge GPT/Codex` remains an **Owner Gate for live activation** even though its bounded reference code now exists.
 
+## Branch verification after v0.5.2 simplification
+
+Comparison against `main` remains clean:
+
+- branch is ahead only;
+- all changed files remain inside `development-os-mobile-v0.5/`;
+- no existing `development-os-mobile/` file changed;
+- no `.github/workflows` change;
+- no deletions;
+- no merge authorized.
+
 ## Next mandatory proof
 
 1. review v0.5.2 on iPhone;
