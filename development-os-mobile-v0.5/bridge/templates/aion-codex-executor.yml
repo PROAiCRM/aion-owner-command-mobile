@@ -1,0 +1,154 @@
+# TEMPLATE ONLY — do not copy to .github/workflows until a separate Owner Gate.
+name: AION Codex bounded executor
+run-name: AION ${{ inputs.task_id }} ${{ inputs.dispatch_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: AION Task ID
+        required: true
+        type: string
+      dispatch_id:
+        description: Unique bridge dispatch ID
+        required: true
+        type: string
+      target_ref:
+        description: Base ref
+        required: true
+        default: main
+        type: string
+      task_b64:
+        description: Base64-encoded validated task contract JSON
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: aion-${{ inputs.task_id }}
+  cancel-in-progress: false
+
+jobs:
+  bounded-codex:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact target ref
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Decode and validate bridge contract
+        env:
+          TASK_B64: ${{ inputs.task_b64 }}
+          TASK_ID: ${{ inputs.task_id }}
+        run: |
+          mkdir -p .aion-runtime/evidence
+          node <<'NODE'
+          const fs=require('fs');
+          const raw=Buffer.from(process.env.TASK_B64,'base64').toString('utf8');
+          const t=JSON.parse(raw);
+          if(!t.id || t.id!==process.env.TASK_ID) throw Error('task_id mismatch');
+          if(!['LOW','MEDIUM'].includes(t.risk)) throw Error('risk not allowed');
+          if(!Array.isArray(t.allowedPaths)||!t.allowedPaths.length) throw Error('allowedPaths missing');
+          if(t.allowedPaths.some(p=>p.startsWith('/')||p.includes('..')||p.startsWith('.github/workflows'))) throw Error('unsafe allowed path');
+          if(typeof t.prompt!=='string'||t.prompt.length<40) throw Error('prompt missing');
+          fs.writeFileSync('.aion-runtime/task.json',JSON.stringify(t,null,2));
+          fs.writeFileSync('.aion-runtime/task-prompt.md',t.prompt);
+          NODE
+
+      - name: Create isolated task branch
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          DISPATCH_ID: ${{ inputs.dispatch_id }}
+        run: |
+          BRANCH="devos/${TASK_ID,,}-${DISPATCH_ID}"
+          BRANCH="${BRANCH//[^a-zA-Z0-9._\/-]/-}"
+          echo "AION_BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          git checkout -b "$BRANCH"
+
+      - name: Run Codex in bounded workspace
+        id: codex
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .aion-runtime/task-prompt.md
+          output-file: .aion-runtime/evidence/codex-final.md
+          model: gpt-5.6-terra
+          sandbox: workspace-write
+          safety-strategy: drop-sudo
+          codex-args: '["--ephemeral"]'
+
+      - name: Enforce allowed paths
+        run: |
+          node <<'NODE'
+          const fs=require('fs'), cp=require('child_process');
+          const t=JSON.parse(fs.readFileSync('.aion-runtime/task.json','utf8'));
+          const files=cp.execFileSync('git',['ls-files','-m','-o','--exclude-standard'],{encoding:'utf8'}).trim().split(/\n/).filter(Boolean).filter(f=>!f.startsWith('.aion-runtime/'));
+          const ok=f=>t.allowedPaths.some(p=>f===p||f.startsWith(p.endsWith('/')?p:p+'/'));
+          const bad=files.filter(f=>!ok(f)||f.startsWith('.github/workflows/'));
+          fs.writeFileSync('.aion-runtime/evidence/changed-files.json',JSON.stringify({files,bad},null,2));
+          if(bad.length) throw Error('Out-of-scope file changes: '+bad.join(', '));
+          if(!files.length) throw Error('No bounded code change produced');
+          NODE
+
+      - name: Repository-owned verification
+        env:
+          AION_VERIFY_CMD: ${{ vars.AION_VERIFY_CMD }}
+        run: |
+          set -o pipefail
+          if [ -z "$AION_VERIFY_CMD" ]; then
+            echo "AION_VERIFY_CMD repository variable is required" | tee .aion-runtime/evidence/verify.log
+            exit 1
+          fi
+          bash -lc "$AION_VERIFY_CMD" 2>&1 | tee .aion-runtime/evidence/verify.log
+
+      - name: Capture Evidence and remove runtime files
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/aion-evidence"
+          git diff > .aion-runtime/evidence/diff.patch || true
+          git status --short > .aion-runtime/evidence/git-status.txt || true
+          cp -R .aion-runtime/evidence/. "$RUNNER_TEMP/aion-evidence/" || true
+          rm -rf .aion-runtime
+
+      - name: Re-check bounded scope after runtime cleanup
+        run: |
+          node <<'NODE'
+          const cp=require('child_process');
+          const files=cp.execFileSync('git',['ls-files','-m','-o','--exclude-standard'],{encoding:'utf8'}).trim().split(/\n/).filter(Boolean);
+          if(!files.length) throw Error('No code change produced');
+          if(files.some(f=>f.startsWith('.github/workflows/'))) throw Error('Workflow mutation is forbidden');
+          console.log('Bounded changed files:',files.join(', '));
+          NODE
+
+      - name: Commit bounded change
+        run: |
+          git config user.name "AION Development OS"
+          git config user.email "aion-devos@users.noreply.github.com"
+          git add -A
+          git commit -m "${{ inputs.task_id }}: bounded Codex execution"
+          git push -u origin "$AION_BRANCH"
+
+      - name: Open draft PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_ID: ${{ inputs.task_id }}
+          TARGET_REF: ${{ inputs.target_ref }}
+          DISPATCH_ID: ${{ inputs.dispatch_id }}
+        run: |
+          gh pr create --draft --base "$TARGET_REF" --head "$AION_BRANCH" \
+            --title "$TASK_ID — AION bounded executor" \
+            --body "Automated bounded execution for **$TASK_ID**. Dispatch: **$DISPATCH_ID**. Review required. DONE is not claimed until CI/reviewer Evidence passes."
+
+      - name: Upload Evidence bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aion-evidence-${{ inputs.task_id }}-${{ inputs.dispatch_id }}
+          path: ${{ runner.temp }}/aion-evidence/
+          if-no-files-found: warn
