@@ -1,43 +1,62 @@
-# AION Development OS Mobile v0.5
+# AION Development OS Mobile v0.5.1
 
-Status: **interactive prototype / owner review**.
+Status: **interactive owner prototype + secure bridge reference implementation / NOT live executor**.
 
 This folder is isolated from the existing `development-os-mobile/` prototype and does not replace it.
 
-## What works in v0.5
+## What works in the mobile client
 
-- prefilled Development OS task queue;
-- current-task view in plain language;
-- dependency-aware READY / BLOCKED logic;
-- local task status changes and history;
-- Owner Review accept / return actions;
-- Owner Gate visibility for high-risk work;
-- task import from JSON / TXT / MD;
-- state export to JSON;
-- Task Contract copy for bounded Codex handoff;
-- browser-local persistence through `localStorage`;
-- public read-only GitHub sync for recent commits from `PROAiCRM/aion-owner-command-mobile`;
-- Evidence list that distinguishes local UI evidence from GitHub evidence.
+- prefilled Development OS queue;
+- owner-readable current task and dependencies;
+- one-active-task rule and HIGH-risk Owner Gate;
+- local state/history, TXT/MD/JSON import and JSON export;
+- public GitHub read-sync;
+- bounded Task Contract generation;
+- optional Secure Bridge connection with short-lived session token in `sessionStorage`;
+- GPT Planner request/plan review when a configured bridge is available;
+- real dispatch/status code path for a configured bridge;
+- GitHub workflow/PR/artifact Evidence ingestion after a real dispatch;
+- no fake Codex progress when the bridge is absent or its kill switch is OFF.
 
-## What is NOT implemented
+## Secure bridge reference implementation
 
-- no secure write access to private GitHub repositories from the browser;
-- no direct GPT planner runtime;
-- no direct Codex executor runtime;
-- no automatic PR/CI Evidence bridge to `PROAiCRM/AION-Service-CRM`;
-- no autonomous architecture changes;
-- no production deployment or product data access.
+See [`bridge/`](./bridge/).
 
-The `Start` flow for eligible tasks is explicitly a **UI workflow simulation** until a secure executor bridge is designed and owner-approved.
+The bridge provides:
 
-## Security boundary
+- owner passcode → 15-minute HMAC session;
+- origin allowlist;
+- repository allowlist;
+- bounded-task validation;
+- mandatory `allowedPaths`;
+- automatic block for HIGH-risk tasks;
+- global `AION_EXECUTION_ENABLED=false` kill switch by default;
+- optional GPT Planner through the Responses API;
+- GitHub Actions workflow dispatch for Codex execution;
+- status lookup for workflow run, draft PR and Evidence artifacts;
+- JSON audit events.
 
-GitHub / OpenAI credentials must not be stored in this static mobile client. A future executor bridge requires scoped server-side credentials, approval policy, audit log and kill switch.
+Local verification currently passes **5/5 bridge tests** plus Node syntax checks.
 
-## Current Owner Gate
+## What is intentionally NOT live
 
-`DEVOS-008 Secure executor bridge GPT/Codex` remains **HOLD** until the integration architecture is separately reviewed and accepted.
+- bridge is not deployed;
+- no OpenAI/GitHub secrets are committed;
+- executor workflow is a template under `bridge/templates/`, not an active `.github/workflows` file;
+- `AION_EXECUTION_ENABLED` remains false by default;
+- durable audit storage is not implemented yet;
+- no private product repo, DB, migration, deployment or customer data write is authorized.
 
-## Next required validation
+Therefore `DEVOS-008 Secure executor bridge GPT/Codex` remains an **Owner Gate for live activation** even though its bounded reference code now exists.
 
-Open v0.5 on a real iPhone and verify the owner workflow before any merge or secure executor implementation.
+## Next mandatory proof
+
+1. review v0.5.1 on iPhone;
+2. review bridge code and security boundary;
+3. separately approve a disposable LOW-risk live proof;
+4. deploy bridge behind HTTPS with scoped secrets;
+5. install the executor workflow only in the explicitly approved test repository;
+6. keep kill switch OFF until the controlled proof is ready;
+7. execute one synthetic bounded task and verify branch → PR → tests → Evidence → mobile status.
+
+GitHub remains the technical source of truth. The mobile UI is a control/view layer, not a second truth database.
